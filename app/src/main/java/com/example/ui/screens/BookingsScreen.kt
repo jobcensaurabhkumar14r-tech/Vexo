@@ -527,7 +527,7 @@ private fun CreateBookingDialog(
                     )
                     OutlinedTextField(
                         value = kwText,
-                        onValueChange = { if (it.all { c -> c.isDigit() || c == '.' }) kwText = it.take(6) },
+                        onValueChange = { if (it.all { c -> c.isDigit() || c == '.' } && it.count { c -> c == '.' } <= 1) kwText = it.take(6) },
                         label = { Text("kW") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
@@ -581,7 +581,7 @@ private fun CreateBookingDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = manualSubtotalText,
-                        onValueChange = { if (it.all { c -> c.isDigit() || c == '.' }) manualSubtotalText = it.take(8) },
+                        onValueChange = { if (it.all { c -> c.isDigit() || c == '.' } && it.count { c -> c == '.' } <= 1) manualSubtotalText = it.take(8) },
                         label = { Text("Subtotal (${formatInr(autoSubtotal)})") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
@@ -589,7 +589,7 @@ private fun CreateBookingDialog(
                     )
                     OutlinedTextField(
                         value = discountText,
-                        onValueChange = { if (it.all { c -> c.isDigit() || c == '.' }) discountText = it.take(7) },
+                        onValueChange = { if (it.all { c -> c.isDigit() || c == '.' } && it.count { c -> c == '.' } <= 1) discountText = it.take(7) },
                         label = { Text(lText(lang, "Discount ₹", "छूट ₹")) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,

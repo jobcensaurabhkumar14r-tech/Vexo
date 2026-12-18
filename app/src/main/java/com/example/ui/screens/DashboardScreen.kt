@@ -345,7 +345,7 @@ fun DashboardScreen(
                     OutlinedTextField(
                         value = calcAmountText,
                         onValueChange = { input ->
-                            if (input.length <= 8 && input.all { it.isDigit() || it == '.' }) {
+                            if (input.length <= 8 && input.all { it.isDigit() || it == '.' } && input.count { it == '.' } <= 1) {
                                 calcAmountText = input
                             }
                         },

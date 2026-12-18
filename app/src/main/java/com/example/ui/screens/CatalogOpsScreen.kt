@@ -504,7 +504,7 @@ private fun AdminSettingsTab(
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(
                             value = taxText,
-                            onValueChange = { taxText = it },
+                            onValueChange = { if (it.all { c -> c.isDigit() || c == '.' } && it.count { c -> c == '.' } <= 1) taxText = it.take(6) },
                             label = { Text("Tax %") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
@@ -512,7 +512,7 @@ private fun AdminSettingsTab(
                         )
                         OutlinedTextField(
                             value = feeText,
-                            onValueChange = { feeText = it },
+                            onValueChange = { if (it.all { c -> c.isDigit() || c == '.' } && it.count { c -> c == '.' } <= 1) feeText = it.take(6) },
                             label = { Text("Gateway Fee %") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
@@ -629,21 +629,21 @@ private fun ServiceEditorDialog(
                 OutlinedTextField(value = desc, onValueChange = { desc = it.take(500) }, label = { Text("Description") })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
-                        value = base, onValueChange = { base = it }, label = { Text("Base ₹") },
+                        value = base, onValueChange = { if (it.all { c -> c.isDigit() || c == '.' } && it.count { c -> c == '.' } <= 1) base = it.take(9) }, label = { Text("Base ₹") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
-                        value = perPanel, onValueChange = { perPanel = it }, label = { Text("/Panel ₹") },
+                        value = perPanel, onValueChange = { if (it.all { c -> c.isDigit() || c == '.' } && it.count { c -> c == '.' } <= 1) perPanel = it.take(9) }, label = { Text("/Panel ₹") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.weight(1f)
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
-                        value = perKw, onValueChange = { perKw = it }, label = { Text("/kW ₹") },
+                        value = perKw, onValueChange = { if (it.all { c -> c.isDigit() || c == '.' } && it.count { c -> c == '.' } <= 1) perKw = it.take(9) }, label = { Text("/kW ₹") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
-                        value = extra, onValueChange = { extra = it }, label = { Text("Access +₹") },
+                        value = extra, onValueChange = { if (it.all { c -> c.isDigit() || c == '.' } && it.count { c -> c == '.' } <= 1) extra = it.take(9) }, label = { Text("Access +₹") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.weight(1f)
                     )
                 }
