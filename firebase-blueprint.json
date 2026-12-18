@@ -1,0 +1,202 @@
+{
+  "entities": {
+    "AdminProfile": {
+      "title": "AdminProfile",
+      "description": "Authenticated VEXO Admin user profile and preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "name": { "type": "string", "description": "Admin display name." },
+        "email": { "type": "string", "description": "Admin email address." },
+        "preferredLanguage": { "type": "string", "enum": ["EN", "HI"], "description": "Preferred admin interface language." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["uid", "name", "email", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "AdminSettings": {
+      "title": "AdminSettings",
+      "description": "VEXO business accounting, payment, and language configuration controlled by Admin.",
+      "type": "object",
+      "properties": {
+        "cashEnabled": { "type": "boolean", "description": "Whether Cash payment method is enabled." },
+        "commissionBasis": { "type": "string", "enum": ["SUBTOTAL", "TOTAL"], "description": "Whether 40/60 split applies to service subtotal or customer total." },
+        "adminPercent": { "type": "integer", "description": "Admin commission percentage (default 40)." },
+        "providerPercent": { "type": "integer", "description": "Provider earning percentage (default 60)." },
+        "taxPercent": { "type": "number", "description": "Applicable tax percentage." },
+        "gatewayFeePercent": { "type": "number", "description": "Payment gateway fee percentage." },
+        "preferredLanguage": { "type": "string", "enum": ["EN", "HI"], "description": "UI language preference." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["cashEnabled", "commissionBasis", "adminPercent", "providerPercent", "taxPercent", "gatewayFeePercent", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "SolarService": {
+      "title": "SolarService",
+      "description": "Service catalog item with base visit charge, panel/kW slab pricing, and add-ons.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Service display title." },
+        "category": { "type": "string", "enum": ["RESIDENTIAL", "COMMERCIAL", "SOCIETY_INDUSTRIAL", "CUSTOM"], "description": "Service category." },
+        "description": { "type": "string", "description": "Detailed scope of cleaning service." },
+        "active": { "type": "boolean", "description": "Whether service is currently active in catalog." },
+        "quoteRequired": { "type": "boolean", "description": "Whether admin quote approval is required." },
+        "baseCharge": { "type": "number", "description": "Base site visit charge in INR." },
+        "perPanelCharge": { "type": "number", "description": "Charge per solar panel in INR." },
+        "perKwCharge": { "type": "number", "description": "Charge per kW system capacity in INR." },
+        "extraAccessCharge": { "type": "number", "description": "Optional extra charge for height/difficult roof access." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["title", "category", "description", "active", "quoteRequired", "baseCharge", "perPanelCharge", "perKwCharge", "extraAccessCharge", "createdAt", "updatedAt"]
+    },
+    "ServiceProvider": {
+      "title": "ServiceProvider",
+      "description": "Solar panel cleaning service partner managed and verified by Admin.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Provider full name." },
+        "phone": { "type": "string", "description": "Provider phone number." },
+        "serviceAreas": { "type": "string", "description": "Cities or zones covered by the provider." },
+        "active": { "type": "boolean", "description": "Whether provider is active for dispatch." },
+        "verificationStatus": { "type": "string", "enum": ["PENDING", "VERIFIED", "SUSPENDED"], "description": "KYC verification state." },
+        "payoutDetailsReference": { "type": "string", "description": "Masked UPI or bank account reference for payouts." },
+        "rating": { "type": "number", "description": "Average provider rating (0 to 5)." },
+        "completedJobs": { "type": "integer", "description": "Count of completed cleaning jobs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["name", "phone", "serviceAreas", "active", "verificationStatus", "payoutDetailsReference", "rating", "completedJobs", "createdAt", "updatedAt"]
+    },
+    "SolarBooking": {
+      "title": "SolarBooking",
+      "description": "Customer solar cleaning booking with lifecycle status, provider assignment, and itemized billing.",
+      "type": "object",
+      "properties": {
+        "bookingCode": { "type": "string", "description": "Human-readable Booking ID such as VX12345." },
+        "customerName": { "type": "string", "description": "Customer name." },
+        "customerPhone": { "type": "string", "description": "Customer mobile number." },
+        "serviceId": { "type": "string", "description": "Referenced service document ID." },
+        "serviceTitle": { "type": "string", "description": "Snapshot title of booked service." },
+        "serviceCategory": { "type": "string", "enum": ["RESIDENTIAL", "COMMERCIAL", "SOCIETY_INDUSTRIAL", "CUSTOM"], "description": "Service category." },
+        "panelCount": { "type": "integer", "description": "Number of solar panels." },
+        "capacityKw": { "type": "number", "description": "Solar system capacity in kW." },
+        "roofType": { "type": "string", "description": "Roof/site type and access info." },
+        "address": { "type": "string", "description": "Service location address." },
+        "slotDate": { "type": "string", "description": "Scheduled date label." },
+        "slotTime": { "type": "string", "description": "Scheduled time window." },
+        "subtotal": { "type": "number", "description": "Service subtotal before tax and gateway fees." },
+        "discount": { "type": "number", "description": "Applied coupon or discount amount." },
+        "tax": { "type": "number", "description": "Applicable tax amount." },
+        "gatewayFee": { "type": "number", "description": "Payment gateway fee amount." },
+        "totalAmount": { "type": "number", "description": "Final customer payable amount." },
+        "paymentMethod": { "type": "string", "enum": ["UPI", "GATEWAY", "CASH"], "description": "Payment method used." },
+        "paymentStatus": { "type": "string", "enum": ["PENDING", "VERIFIED", "FAILED", "REFUNDED"], "description": "Payment verification status." },
+        "paymentReference": { "type": "string", "description": "Gateway or cash collection reference." },
+        "status": {
+          "type": "string",
+          "enum": [
+            "DRAFT", "PENDING_PAYMENT", "PENDING_CONFIRMATION", "CONFIRMED",
+            "PROVIDER_ASSIGNED", "ACCEPTED", "ON_THE_WAY", "ARRIVED",
+            "IN_PROGRESS", "COMPLETED", "REJECTED", "NO_PROVIDER_AVAILABLE",
+            "CANCELLED", "REFUND_PENDING", "REFUNDED"
+          ],
+          "description": "Booking lifecycle state."
+        },
+        "providerId": { "type": "string", "description": "Assigned provider document ID (empty if unassigned)." },
+        "providerName": { "type": "string", "description": "Assigned provider name." },
+        "ledgerCreated": { "type": "boolean", "description": "Prevents duplicate commission ledger generation." },
+        "notes": { "type": "string", "description": "Site access or admin notes." },
+        "refundReason": { "type": "string", "description": "Reason recorded for refund or cancellation." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": [
+        "bookingCode", "customerName", "customerPhone", "serviceId", "serviceTitle",
+        "serviceCategory", "panelCount", "capacityKw", "roofType", "address",
+        "slotDate", "slotTime", "subtotal", "discount", "tax", "gatewayFee",
+        "totalAmount", "paymentMethod", "paymentStatus", "paymentReference",
+        "status", "providerId", "providerName", "ledgerCreated", "notes",
+        "refundReason", "createdAt", "updatedAt"
+      ]
+    },
+    "CommissionLedgerEntry": {
+      "title": "CommissionLedgerEntry",
+      "description": "Immutable 40/60 commission ledger entry or refund adjustment entry.",
+      "type": "object",
+      "properties": {
+        "bookingId": { "type": "string", "description": "Associated booking document ID." },
+        "bookingCode": { "type": "string", "description": "Human-readable booking code." },
+        "providerId": { "type": "string", "description": "Provider document ID." },
+        "providerName": { "type": "string", "description": "Provider display name." },
+        "grossBasis": { "type": "number", "description": "Eligible booking amount basis for 40/60 split." },
+        "admin40": { "type": "number", "description": "Admin 40% commission share." },
+        "provider60": { "type": "number", "description": "Provider 60% earning share." },
+        "gatewayFee": { "type": "number", "description": "Gateway fee line item." },
+        "tax": { "type": "number", "description": "Tax line item." },
+        "refundAmount": { "type": "number", "description": "Refund amount if adjustment entry." },
+        "payoutState": { "type": "string", "enum": ["PENDING", "APPROVED", "PAID", "ADJUSTED"], "description": "Provider payout workflow state." },
+        "payoutReference": { "type": "string", "description": "Payout transaction reference when paid." },
+        "payoutTimestamp": { "type": "string", "format": "date-time", "description": "Optional server timestamp when payout is marked paid." },
+        "adjustmentEntry": { "type": "boolean", "description": "True if this entry reverses/adjusts a prior ledger entry." },
+        "adjustmentOf": { "type": "string", "description": "Original ledger entry ID if adjustment." },
+        "reason": { "type": "string", "description": "Notes or refund adjustment reason." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": [
+        "bookingId", "bookingCode", "providerId", "providerName",
+        "grossBasis", "admin40", "provider60", "gatewayFee", "tax",
+        "refundAmount", "payoutState", "payoutReference",
+        "adjustmentEntry", "adjustmentOf", "reason", "createdAt", "updatedAt"
+      ]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Customer complaint, escalation, or support ticket managed by Admin.",
+      "type": "object",
+      "properties": {
+        "customerName": { "type": "string", "description": "Customer name." },
+        "customerPhone": { "type": "string", "description": "Customer contact number." },
+        "bookingCode": { "type": "string", "description": "Related booking code." },
+        "category": { "type": "string", "enum": ["LATE_ARRIVAL", "QUALITY_ISSUE", "PAYMENT_REFUND", "RESCHEDULE", "GENERAL"], "description": "Ticket category." },
+        "message": { "type": "string", "description": "Customer issue description." },
+        "status": { "type": "string", "enum": ["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"], "description": "Ticket resolution state." },
+        "adminReply": { "type": "string", "description": "Admin resolution note or reply." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["customerName", "customerPhone", "bookingCode", "category", "message", "status", "adminReply", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/AdminProfile" },
+      "description": "Signed-in admin profile document."
+    },
+    "/users/{userId}/config/{configId}": {
+      "schema": { "$ref": "#/entities/AdminSettings" },
+      "description": "Admin accounting and operational settings document."
+    },
+    "/users/{userId}/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/SolarService" },
+      "description": "Active and archived solar panel cleaning services and pricing slabs."
+    },
+    "/users/{userId}/providers/{providerId}": {
+      "schema": { "$ref": "#/entities/ServiceProvider" },
+      "description": "Service partner directory, verification states, and payout references."
+    },
+    "/users/{userId}/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/SolarBooking" },
+      "description": "Customer bookings, dispatch assignments, payment states, and lifecycle status."
+    },
+    "/users/{userId}/commissionLedger/{entryId}": {
+      "schema": { "$ref": "#/entities/CommissionLedgerEntry" },
+      "description": "Immutable 40/60 commission and provider payout ledger."
+    },
+    "/users/{userId}/supportTickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Customer support tickets and escalations."
+    }
+  }
+}

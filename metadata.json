@@ -1,0 +1,6 @@
+{
+  "name": "VEXO Admin",
+  "description": "Admin control panel for VEXO Solar Panel Cleaning Services to manage bookings, providers, service catalog pricing, 40/60 commission ledger, payouts, and support tickets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

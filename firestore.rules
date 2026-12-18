@@ -1,0 +1,377 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Verified email check prevents email spoofing attacks
+    function isBootstrapAdmin() {
+      return isSignedIn() &&
+        'email' in request.auth.token &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email == 'jobcenSaurabhkumar14r@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() ||
+        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isServiceCategory(cat) {
+      return cat in ['RESIDENTIAL', 'COMMERCIAL', 'SOCIETY_INDUSTRIAL', 'CUSTOM'];
+    }
+
+    function isBookingStatus(st) {
+      return st in [
+        'DRAFT', 'PENDING_PAYMENT', 'PENDING_CONFIRMATION', 'CONFIRMED',
+        'PROVIDER_ASSIGNED', 'ACCEPTED', 'ON_THE_WAY', 'ARRIVED',
+        'IN_PROGRESS', 'COMPLETED', 'REJECTED', 'NO_PROVIDER_AVAILABLE',
+        'CANCELLED', 'REFUND_PENDING', 'REFUNDED'
+      ];
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+
+    function isValidAdminProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'name', 'email', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.email is string && data.email.size() <= 150 &&
+        data.preferredLanguage in ['EN', 'HI'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminSettings(data) {
+      return data.keys().hasAll([
+          'cashEnabled', 'commissionBasis', 'adminPercent', 'providerPercent',
+          'taxPercent', 'gatewayFeePercent', 'preferredLanguage', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'cashEnabled', 'commissionBasis', 'adminPercent', 'providerPercent',
+          'taxPercent', 'gatewayFeePercent', 'preferredLanguage', 'createdAt', 'updatedAt'
+        ]) &&
+        data.cashEnabled is bool &&
+        data.commissionBasis in ['SUBTOTAL', 'TOTAL'] &&
+        data.adminPercent is int && data.adminPercent >= 0 && data.adminPercent <= 100 &&
+        data.providerPercent is int && data.providerPercent >= 0 && data.providerPercent <= 100 &&
+        (data.adminPercent + data.providerPercent) == 100 &&
+        data.taxPercent is number && data.taxPercent >= 0 && data.taxPercent <= 50 &&
+        data.gatewayFeePercent is number && data.gatewayFeePercent >= 0 && data.gatewayFeePercent <= 20 &&
+        data.preferredLanguage in ['EN', 'HI'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSolarService(data) {
+      return data.keys().hasAll([
+          'title', 'category', 'description', 'active', 'quoteRequired',
+          'baseCharge', 'perPanelCharge', 'perKwCharge', 'extraAccessCharge',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'category', 'description', 'active', 'quoteRequired',
+          'baseCharge', 'perPanelCharge', 'perKwCharge', 'extraAccessCharge',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+        isServiceCategory(data.category) &&
+        data.description is string && data.description.size() <= 500 &&
+        data.active is bool &&
+        data.quoteRequired is bool &&
+        data.baseCharge is number && data.baseCharge >= 0 && data.baseCharge <= 1000000 &&
+        data.perPanelCharge is number && data.perPanelCharge >= 0 && data.perPanelCharge <= 100000 &&
+        data.perKwCharge is number && data.perKwCharge >= 0 && data.perKwCharge <= 100000 &&
+        data.extraAccessCharge is number && data.extraAccessCharge >= 0 && data.extraAccessCharge <= 100000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidServiceProvider(data) {
+      return data.keys().hasAll([
+          'name', 'phone', 'serviceAreas', 'active', 'verificationStatus',
+          'payoutDetailsReference', 'rating', 'completedJobs', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'phone', 'serviceAreas', 'active', 'verificationStatus',
+          'payoutDetailsReference', 'rating', 'completedJobs', 'createdAt', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 25 &&
+        data.serviceAreas is string && data.serviceAreas.size() <= 200 &&
+        data.active is bool &&
+        data.verificationStatus in ['PENDING', 'VERIFIED', 'SUSPENDED'] &&
+        data.payoutDetailsReference is string && data.payoutDetailsReference.size() <= 120 &&
+        data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+        data.completedJobs is int && data.completedJobs >= 0 && data.completedJobs <= 1000000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSolarBooking(data) {
+      return data.keys().hasAll([
+          'bookingCode', 'customerName', 'customerPhone', 'serviceId', 'serviceTitle',
+          'serviceCategory', 'panelCount', 'capacityKw', 'roofType', 'address',
+          'slotDate', 'slotTime', 'subtotal', 'discount', 'tax', 'gatewayFee',
+          'totalAmount', 'paymentMethod', 'paymentStatus', 'paymentReference',
+          'status', 'providerId', 'providerName', 'ledgerCreated', 'notes',
+          'refundReason', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'bookingCode', 'customerName', 'customerPhone', 'serviceId', 'serviceTitle',
+          'serviceCategory', 'panelCount', 'capacityKw', 'roofType', 'address',
+          'slotDate', 'slotTime', 'subtotal', 'discount', 'tax', 'gatewayFee',
+          'totalAmount', 'paymentMethod', 'paymentStatus', 'paymentReference',
+          'status', 'providerId', 'providerName', 'ledgerCreated', 'notes',
+          'refundReason', 'createdAt', 'updatedAt'
+        ]) &&
+        data.bookingCode is string && data.bookingCode.size() >= 3 && data.bookingCode.size() <= 30 &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100 &&
+        data.customerPhone is string && data.customerPhone.size() >= 6 && data.customerPhone.size() <= 25 &&
+        data.serviceId is string && data.serviceId.size() <= 128 &&
+        data.serviceTitle is string && data.serviceTitle.size() >= 2 && data.serviceTitle.size() <= 100 &&
+        isServiceCategory(data.serviceCategory) &&
+        data.panelCount is int && data.panelCount >= 0 && data.panelCount <= 100000 &&
+        data.capacityKw is number && data.capacityKw >= 0 && data.capacityKw <= 100000 &&
+        data.roofType is string && data.roofType.size() <= 60 &&
+        data.address is string && data.address.size() >= 3 && data.address.size() <= 300 &&
+        data.slotDate is string && data.slotDate.size() <= 40 &&
+        data.slotTime is string && data.slotTime.size() <= 40 &&
+        data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 10000000 &&
+        data.discount is number && data.discount >= 0 && data.discount <= 10000000 &&
+        data.tax is number && data.tax >= 0 && data.tax <= 10000000 &&
+        data.gatewayFee is number && data.gatewayFee >= 0 && data.gatewayFee <= 1000000 &&
+        data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 10000000 &&
+        data.paymentMethod in ['UPI', 'GATEWAY', 'CASH'] &&
+        data.paymentStatus in ['PENDING', 'VERIFIED', 'FAILED', 'REFUNDED'] &&
+        data.paymentReference is string && data.paymentReference.size() <= 120 &&
+        isBookingStatus(data.status) &&
+        data.providerId is string && data.providerId.size() <= 128 &&
+        data.providerName is string && data.providerName.size() <= 100 &&
+        data.ledgerCreated is bool &&
+        data.notes is string && data.notes.size() <= 500 &&
+        data.refundReason is string && data.refundReason.size() <= 300 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCommissionLedger(data) {
+      return data.keys().hasAll([
+          'bookingId', 'bookingCode', 'providerId', 'providerName',
+          'grossBasis', 'admin40', 'provider60', 'gatewayFee', 'tax',
+          'refundAmount', 'payoutState', 'payoutReference',
+          'adjustmentEntry', 'adjustmentOf', 'reason', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'bookingId', 'bookingCode', 'providerId', 'providerName',
+          'grossBasis', 'admin40', 'provider60', 'gatewayFee', 'tax',
+          'refundAmount', 'payoutState', 'payoutReference', 'payoutTimestamp',
+          'adjustmentEntry', 'adjustmentOf', 'reason', 'createdAt', 'updatedAt'
+        ]) &&
+        data.bookingId is string && data.bookingId.size() >= 1 && data.bookingId.size() <= 128 &&
+        data.bookingCode is string && data.bookingCode.size() >= 3 && data.bookingCode.size() <= 30 &&
+        data.providerId is string && data.providerId.size() <= 128 &&
+        data.providerName is string && data.providerName.size() <= 100 &&
+        data.grossBasis is number && data.grossBasis >= -10000000 && data.grossBasis <= 10000000 &&
+        data.admin40 is number && data.admin40 >= -10000000 && data.admin40 <= 10000000 &&
+        data.provider60 is number && data.provider60 >= -10000000 && data.provider60 <= 10000000 &&
+        data.gatewayFee is number && data.gatewayFee >= -1000000 && data.gatewayFee <= 1000000 &&
+        data.tax is number && data.tax >= -10000000 && data.tax <= 10000000 &&
+        data.refundAmount is number && data.refundAmount >= 0 && data.refundAmount <= 10000000 &&
+        data.payoutState in ['PENDING', 'APPROVED', 'PAID', 'ADJUSTED'] &&
+        data.payoutReference is string && data.payoutReference.size() <= 120 &&
+        (!('payoutTimestamp' in data) || isValidTimestamp(data.payoutTimestamp)) &&
+        data.adjustmentEntry is bool &&
+        data.adjustmentOf is string && data.adjustmentOf.size() <= 128 &&
+        data.reason is string && data.reason.size() <= 300 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSupportTicket(data) {
+      return data.keys().hasAll([
+          'customerName', 'customerPhone', 'bookingCode', 'category',
+          'message', 'status', 'adminReply', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'customerName', 'customerPhone', 'bookingCode', 'category',
+          'message', 'status', 'adminReply', 'createdAt', 'updatedAt'
+        ]) &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100 &&
+        data.customerPhone is string && data.customerPhone.size() <= 25 &&
+        data.bookingCode is string && data.bookingCode.size() <= 30 &&
+        data.category in ['LATE_ARRIVAL', 'QUALITY_ISSUE', 'PAYMENT_REFUND', 'RESCHEDULE', 'GENERAL'] &&
+        data.message is string && data.message.size() >= 3 && data.message.size() <= 600 &&
+        data.status in ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'] &&
+        data.adminReply is string && data.adminReply.size() <= 600 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- TRUSTED ADMINS REGISTRY (Client Read-Only) ---
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+
+    // --- ADMIN WORKSPACE COLLECTIONS ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(userId) && isOwner(userId) && isValidAdminProfile(incoming(), userId);
+      allow update: if isValidId(userId) &&
+        isValidAdminProfile(incoming(), userId) &&
+        (isOwner(userId) || isAdmin()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'preferredLanguage', 'updatedAt']);
+      allow delete: if false;
+
+      // 1. Admin Accounting & App Settings
+      match /config/{configId} {
+        allow get: if isValidId(configId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isBootstrapAdmin();
+        allow create: if isValidId(configId) && isValidAdminSettings(incoming()) && (isOwner(userId) || isAdmin());
+        allow update: if isValidId(configId) &&
+          isValidAdminSettings(incoming()) &&
+          (isOwner(userId) || isAdmin()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'cashEnabled', 'commissionBasis', 'adminPercent', 'providerPercent',
+            'taxPercent', 'gatewayFeePercent', 'preferredLanguage', 'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+
+      // 2. Service Catalog & Pricing
+      match /services/{serviceId} {
+        allow get: if isValidId(serviceId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isBootstrapAdmin();
+        allow create: if isValidId(serviceId) && isValidSolarService(incoming()) && (isOwner(userId) || isAdmin());
+        allow update: if isValidId(serviceId) &&
+          isValidSolarService(incoming()) &&
+          (isOwner(userId) || isAdmin()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'category', 'description', 'active', 'quoteRequired',
+            'baseCharge', 'perPanelCharge', 'perKwCharge', 'extraAccessCharge', 'updatedAt'
+          ]);
+        allow delete: if isValidId(serviceId) && (isOwner(userId) || isAdmin());
+      }
+
+      // 3. Service Providers
+      match /providers/{providerId} {
+        allow get: if isValidId(providerId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isBootstrapAdmin();
+        allow create: if isValidId(providerId) && isValidServiceProvider(incoming()) && (isOwner(userId) || isAdmin());
+        allow update: if isValidId(providerId) &&
+          isValidServiceProvider(incoming()) &&
+          (isOwner(userId) || isAdmin()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'phone', 'serviceAreas', 'active', 'verificationStatus',
+            'payoutDetailsReference', 'rating', 'completedJobs', 'updatedAt'
+          ]);
+        allow delete: if isValidId(providerId) && (isOwner(userId) || isAdmin());
+      }
+
+      // 4. Bookings & Dispatch
+      match /bookings/{bookingId} {
+        allow get: if isValidId(bookingId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isBootstrapAdmin();
+        allow create: if isValidId(bookingId) && isValidSolarBooking(incoming()) && (isOwner(userId) || isAdmin());
+        allow update: if isValidId(bookingId) &&
+          isValidSolarBooking(incoming()) &&
+          (isOwner(userId) || isAdmin()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().bookingCode == existing().bookingCode &&
+          (
+            // Standard dispatch, status progression, quote approval, payment verification, or refund
+            (existing().status != 'REFUNDED' &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'providerId', 'providerName', 'status', 'paymentMethod', 'paymentStatus',
+                'paymentReference', 'subtotal', 'discount', 'tax', 'gatewayFee',
+                'totalAmount', 'slotDate', 'slotTime', 'ledgerCreated', 'notes',
+                'refundReason', 'updatedAt'
+              ])) ||
+            isAdmin()
+          );
+        allow delete: if false;
+      }
+
+      // 5. Immutable 40/60 Commission Ledger & Provider Payouts
+      match /commissionLedger/{entryId} {
+        allow get: if isValidId(entryId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isBootstrapAdmin();
+        allow create: if isValidId(entryId) && isValidCommissionLedger(incoming()) && (isOwner(userId) || isAdmin());
+        // Historical financial columns are strictly immutable; only payout workflow fields may transition
+        allow update: if isValidId(entryId) &&
+          isValidCommissionLedger(incoming()) &&
+          (isOwner(userId) || isAdmin()) &&
+          incoming().bookingId == existing().bookingId &&
+          incoming().bookingCode == existing().bookingCode &&
+          incoming().providerId == existing().providerId &&
+          incoming().grossBasis == existing().grossBasis &&
+          incoming().admin40 == existing().admin40 &&
+          incoming().provider60 == existing().provider60 &&
+          incoming().gatewayFee == existing().gatewayFee &&
+          incoming().tax == existing().tax &&
+          incoming().refundAmount == existing().refundAmount &&
+          incoming().adjustmentEntry == existing().adjustmentEntry &&
+          incoming().adjustmentOf == existing().adjustmentOf &&
+          incoming().createdAt == existing().createdAt &&
+          (existing().payoutState != 'PAID' || isAdmin()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'payoutState', 'payoutReference', 'payoutTimestamp', 'updatedAt'
+          ]);
+        // Never allow deleting historical financial ledger records
+        allow delete: if false;
+      }
+
+      // 6. Customer Support Tickets
+      match /supportTickets/{ticketId} {
+        allow get: if isValidId(ticketId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isBootstrapAdmin();
+        allow create: if isValidId(ticketId) && isValidSupportTicket(incoming()) && (isOwner(userId) || isAdmin());
+        allow update: if isValidId(ticketId) &&
+          isValidSupportTicket(incoming()) &&
+          (isOwner(userId) || isAdmin()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'adminReply', 'updatedAt'
+          ]);
+        allow delete: if isValidId(ticketId) && (isOwner(userId) || isAdmin());
+      }
+    }
+  }
+}
