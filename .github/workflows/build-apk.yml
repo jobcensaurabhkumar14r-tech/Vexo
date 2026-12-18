@@ -15,10 +15,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Temurin Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -53,9 +53,54 @@ jobs:
           fi
 
       - name: Set up Gradle 9.3.1
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '9.3.1'
+
+      - name: Configure Android SDK 37 and check Firebase config
+        shell: bash
+        run: |
+          set -euo pipefail
+          ANDROID_SDK_PATH="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "Using ANDROID_SDK_PATH=${ANDROID_SDK_PATH}"
+
+          if [[ ! -f "app/google-services.json" ]]; then
+            echo "::error::app/google-services.json is missing from this GitHub repository. Commit/sync app/google-services.json so R.string.default_web_client_id can be generated for Google Sign-In."
+            exit 1
+          fi
+
+          SDKMANAGER=""
+          for candidate in \
+            "${ANDROID_SDK_PATH}/cmdline-tools/latest/bin/sdkmanager" \
+            "${ANDROID_SDK_PATH}/cmdline-tools/bin/sdkmanager" \
+            "${ANDROID_SDK_PATH}/tools/bin/sdkmanager"; do
+            if [[ -x "${candidate}" ]]; then
+              SDKMANAGER="${candidate}"
+              break
+            fi
+          done
+
+          if [[ -n "${SDKMANAGER}" ]]; then
+            yes | "${SDKMANAGER}" --licenses > /dev/null 2>&1 || true
+            if [[ ! -d "${ANDROID_SDK_PATH}/platforms/android-37.0" && ! -d "${ANDROID_SDK_PATH}/platforms/android-37" ]]; then
+              "${SDKMANAGER}" --install "platforms;android-37.0" "build-tools;37.0.0" || true
+            fi
+            if [[ ! -d "${ANDROID_SDK_PATH}/build-tools/37.0.0" ]]; then
+              "${SDKMANAGER}" --install "build-tools;37.0.0" || true
+            fi
+          else
+            echo "::warning::sdkmanager not found under ${ANDROID_SDK_PATH}; relying on preinstalled SDK components."
+          fi
+
+          if [[ -d "${ANDROID_SDK_PATH}/platforms/android-37.0" && ! -e "${ANDROID_SDK_PATH}/platforms/android-37" ]]; then
+            ln -s "${ANDROID_SDK_PATH}/platforms/android-37.0" "${ANDROID_SDK_PATH}/platforms/android-37"
+            echo "Created symlink: android-37 -> android-37.0"
+          fi
+
+          echo "Installed platforms:"
+          ls -1 "${ANDROID_SDK_PATH}/platforms" 2>/dev/null || echo "<none>"
+          echo "Installed build-tools:"
+          ls -1 "${ANDROID_SDK_PATH}/build-tools" 2>/dev/null || echo "<none>"
 
       - name: Create temporary debug keystore
         shell: bash
@@ -128,7 +173,7 @@ jobs:
 
       - name: Upload debug APK artifact
         id: upload_artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: app-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
@@ -263,21 +308,23 @@ jobs:
             if [[ "${ARTIFACT_OUTCOME}" == "success" ]]; then
               echo "::warning::GitHub Release publishing did not succeed (outcome: ${RELEASE_OUTCOME}). The debug APK build succeeded and Actions artifact 'app-debug-apk' remains available."
               echo "APK build succeeded and Actions artifact 'app-debug-apk' remains available."
-            else
-              echo "::warning::GitHub Release publishing did not succeed (outcome: ${RELEASE_OUTCOME}). Actions artifact upload outcome: ${ARTIFACT_OUTCOME}."
-            fi
-
-            {
-              echo "## Debug APK Build Summary (Release Publishing Warning)"
-              echo ""
-              echo "> **Warning:** GitHub Release publishing failed or was skipped (outcome: \`${RELEASE_OUTCOME}\`)."
-              echo ""
-              if [[ "${ARTIFACT_OUTCOME}" == "success" ]]; then
+              {
+                echo "## Debug APK Build Summary (Release Publishing Warning)"
+                echo ""
+                echo "> **Warning:** GitHub Release publishing failed or was skipped (outcome: \`${RELEASE_OUTCOME}\`)."
+                echo ""
                 echo "- **APK Build & Artifact Upload:** Succeeded."
                 echo "- **Backup Download:** Download the GitHub Actions artifact named \`app-debug-apk\` from this workflow run."
-              else
+                echo "- No release URL is reported because release publishing did not succeed."
+              } >> "${GITHUB_STEP_SUMMARY}"
+            else
+              echo "::warning::Debug APK build or artifact upload did not complete (artifact outcome: ${ARTIFACT_OUTCOME}, release outcome: ${RELEASE_OUTCOME}). Open the 'Build debug APK' step log above to see the exact error."
+              {
+                echo "## Debug APK Build Failed"
+                echo ""
                 echo "- **Artifact Upload Outcome:** \`${ARTIFACT_OUTCOME}\`"
-              fi
-              echo "- No release URL is reported because release publishing did not succeed."
-            } >> "${GITHUB_STEP_SUMMARY}"
+                echo "- **Release Publishing Outcome:** \`${RELEASE_OUTCOME}\`"
+                echo "- Open the **Build debug APK** (or **Configure Android SDK 37**) step log above to view the exact failure reason."
+              } >> "${GITHUB_STEP_SUMMARY}"
+            fi
           fi
